@@ -1,0 +1,29 @@
+# Build output
+/build/
+/cmake-build-*/
+
+# Compiled binaries and libraries
+*.exe
+*.dll
+*.o
+*.obj
+*.a
+*.lib
+
+# User-specific settings
+imgui.ini
+settings.ini
+.env
+.env.*
+
+# IDE and editor files
+.vscode/
+.idea/
+*.user
+*.suo
+
+# Logs and temporary files
+*.log
+*.tmp
+*.bak
+/src/Core/*.zip

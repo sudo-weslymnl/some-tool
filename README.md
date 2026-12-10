@@ -1,5 +1,7 @@
 # All In One Tool by A3V
 
+New update after a long time.
+
 Native C++ desktop app built with C++20, Dear ImGui, GLFW, OpenGL, yt-dlp, FFmpeg, Ghostscript, and Poppler. It runs on Windows and Linux.
 
 ## Features

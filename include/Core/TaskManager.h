@@ -14,11 +14,11 @@
 struct DownloadTask {
     int id = 0;
     std::string name;
-    // Queued, Running, Cancelling, Completed, Failed, or Cancelled.
+
     std::string status;
-    int progress = -1; // 0-100, -1 means that progress is not available.
-    std::string progressInfo; // Latest human-readable progress line (speed/ETA/size when the tool provides it).
-    std::string log;   // Bounded output log, latest 20 lines.
+    int progress = -1;
+    std::string progressInfo;
+    std::string log;
 };
 
 class TaskManager {
@@ -66,5 +66,5 @@ private:
     bool stop = false;
     int nextId = 1;
     int workerLimit = 2;
-    int activeWorkers = 0; // guarded by queueMutex
+    int activeWorkers = 0;
 };

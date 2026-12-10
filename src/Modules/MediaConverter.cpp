@@ -1,5 +1,6 @@
 #include "Modules/MediaConverter.h"
 #include "Core/PathUtils.h"
+#include "Core/Platform.h"
 #include "Core/ProcessUtils.h"
 #include "Core/TaskManager.h"
 
@@ -50,7 +51,9 @@ namespace MediaConverter {
                 }
                 return false;
             };
-            if (!nameIsActive(baseTaskName)) return {baseTaskName, baseOutputPath};
+            std::error_code ec;
+            const bool baseExists = std::filesystem::exists(baseOutputPath, ec) && !ec;
+            if (!nameIsActive(baseTaskName) && !baseExists) return {baseTaskName, baseOutputPath};
 
             const std::string baseStem = Core::PathToUtf8(baseOutputPath.stem());
             const std::string extension = Core::PathToUtf8(baseOutputPath.extension());
@@ -59,40 +62,42 @@ namespace MediaConverter {
                 if (nameIsActive(candidateName)) continue;
                 const auto candidatePath = baseOutputPath.parent_path() /
                     Core::PathFromUtf8(baseStem + " (" + std::to_string(suffix) + ")" + extension);
+                ec.clear();
+                if (std::filesystem::exists(candidatePath, ec) && !ec) continue;
                 return {candidateName, candidatePath};
             }
             return {baseTaskName + " (unique)", baseOutputPath};
         }
     }
 
-    void ConvertMediaAdvanced(const ConvertOptions& opts) {
-        if (opts.inputPath.empty() || opts.outputPath.empty() || opts.targetFormat.empty()) {
+    void ConvertMediaAdvanced(const ConvertOptions& options) {
+        if (options.inputPath.empty() || options.outputPath.empty() || options.targetFormat.empty()) {
             EnqueueFailed("FFmpeg Convert", "Input, output, or target format has not been specified.");
             return;
         }
-        if (!IsAllowedTarget(opts.targetFormat)) {
-            EnqueueFailed("FFmpeg Convert", "Unsupported output format: " + opts.targetFormat);
+        if (!IsAllowedTarget(options.targetFormat)) {
+            EnqueueFailed("FFmpeg Convert", "Unsupported output format: " + options.targetFormat);
             return;
         }
-        if (!IsSimpleOption(opts.audioBitrate) || !IsSimpleOption(opts.videoBitrate) ||
-            !IsSimpleOption(opts.videoCodec) || !IsSimpleOption(opts.audioCodec) ||
-            (opts.encoderPreset != "ultrafast" && opts.encoderPreset != "veryfast" &&
-             opts.encoderPreset != "medium" && opts.encoderPreset != "slow")) {
+        if (!IsSimpleOption(options.audioBitrate) || !IsSimpleOption(options.videoBitrate) ||
+            !IsSimpleOption(options.videoCodec) || !IsSimpleOption(options.audioCodec) ||
+            (options.encoderPreset != "ultrafast" && options.encoderPreset != "veryfast" &&
+             options.encoderPreset != "medium" && options.encoderPreset != "slow")) {
             EnqueueFailed("FFmpeg Convert", "Codec or bitrate contains invalid characters.");
             return;
         }
 
-        const std::filesystem::path inputPath = Core::PathFromUtf8(opts.inputPath);
+        const std::filesystem::path inputPath = Core::PathFromUtf8(options.inputPath);
         const std::string baseFilename = Core::PathToUtf8(inputPath.stem());
-        const std::string taskName = "FFmpeg Convert: " + baseFilename + " -> " + opts.targetFormat;
+        const std::string taskName = "FFmpeg Convert: " + baseFilename + " -> " + options.targetFormat;
         std::error_code ec;
         if (!std::filesystem::is_regular_file(inputPath, ec) || ec) {
             EnqueueFailed(taskName, "Input file was not found or cannot be read.");
             return;
         }
 
-        const std::filesystem::path outputRoot = Core::PathFromUtf8(opts.outputPath);
-        const std::filesystem::path outputDir = outputRoot / Core::PathFromUtf8("FFmpeg_Output");
+        const std::filesystem::path outputRoot = Core::PathFromUtf8(options.outputPath);
+        const std::filesystem::path outputDir = outputRoot / "FFmpeg_Output";
         std::filesystem::create_directories(outputDir, ec);
         if (ec) {
             EnqueueFailed(taskName, "Failed to create output folder: " + ec.message());
@@ -100,37 +105,35 @@ namespace MediaConverter {
         }
 
         const std::filesystem::path baseOutputPath = outputDir /
-            Core::PathFromUtf8(baseFilename + "." + opts.targetFormat);
+            Core::PathFromUtf8(baseFilename + "." + options.targetFormat);
         auto [uniqueTaskName, outputPath] = MakeUniqueActiveTarget(taskName, baseOutputPath);
         const std::string inputUtf8 = Core::PathToUtf8(inputPath);
         const std::string outputUtf8 = Core::PathToUtf8(outputPath);
-        const bool isAudio = IsAudioTarget(opts.targetFormat);
+        const bool isAudio = IsAudioTarget(options.targetFormat);
 
         TaskManager::getInstance().enqueueTask(uniqueTaskName,
-            [opts, inputUtf8, outputUtf8, isAudio](int taskId) {
+            [options, inputUtf8, outputUtf8, isAudio](int taskId) {
                 std::vector<std::string> args = {
-                    "ffmpeg.exe", "-hide_banner", "-nostdin", "-y", "-threads", "0", "-i", inputUtf8
+                    Core::FFmpegExecutable(), "-hide_banner", "-nostdin", "-y", "-threads", "0", "-i", inputUtf8
                 };
 
                 if (isAudio) {
                     args.push_back("-vn");
-                    if (opts.targetFormat == "mp3") {
-                        args.insert(args.end(), {"-c:a", "libmp3lame", "-b:a", opts.audioBitrate});
-                    } else if (opts.targetFormat == "m4a") {
-                        args.insert(args.end(), {"-c:a", "aac", "-b:a", opts.audioBitrate});
-                    } else if (opts.targetFormat == "aac") {
-                        args.insert(args.end(), {"-c:a", "aac", "-b:a", opts.audioBitrate});
-                    } else if (opts.targetFormat == "flac") {
+                    if (options.targetFormat == "mp3") {
+                        args.insert(args.end(), {"-c:a", "libmp3lame", "-b:a", options.audioBitrate});
+                    } else if (options.targetFormat == "m4a" || options.targetFormat == "aac") {
+                        args.insert(args.end(), {"-c:a", "aac", "-b:a", options.audioBitrate});
+                    } else if (options.targetFormat == "flac") {
                         args.insert(args.end(), {"-c:a", "flac"});
-                    } else if (opts.targetFormat == "opus") {
-                        args.insert(args.end(), {"-c:a", "libopus", "-b:a", opts.audioBitrate});
-                    } else if (opts.targetFormat == "wav") {
+                    } else if (options.targetFormat == "opus") {
+                        args.insert(args.end(), {"-c:a", "libopus", "-b:a", options.audioBitrate});
+                    } else if (options.targetFormat == "wav") {
                         args.insert(args.end(), {"-c:a", "pcm_s16le"});
                     }
                 } else {
-                    std::string videoCodec = opts.videoCodec;
-                    const bool wantsScale = opts.resolution == "1080p" ||
-                        opts.resolution == "720p" || opts.resolution == "480p";
+                    std::string videoCodec = options.videoCodec;
+                    const bool wantsScale = options.resolution == "1080p" ||
+                        options.resolution == "720p" || options.resolution == "480p";
                     if (videoCodec == "copy" && wantsScale) {
                         videoCodec = "libx264";
                         TaskManager::getInstance().appendTaskLog(taskId,
@@ -138,16 +141,16 @@ namespace MediaConverter {
                     }
                     if (!videoCodec.empty()) args.insert(args.end(), {"-c:v", videoCodec});
                     if (videoCodec == "libx264" || videoCodec == "libx265")
-                        args.insert(args.end(), {"-preset", opts.encoderPreset});
-                    if (!opts.audioCodec.empty()) args.insert(args.end(), {"-c:a", opts.audioCodec});
-                    if (!opts.videoBitrate.empty() && videoCodec != "copy")
-                        args.insert(args.end(), {"-b:v", opts.videoBitrate});
-                    if (!opts.audioBitrate.empty() && opts.audioCodec != "copy")
-                        args.insert(args.end(), {"-b:a", opts.audioBitrate});
+                        args.insert(args.end(), {"-preset", options.encoderPreset});
+                    if (!options.audioCodec.empty()) args.insert(args.end(), {"-c:a", options.audioCodec});
+                    if (!options.videoBitrate.empty() && videoCodec != "copy")
+                        args.insert(args.end(), {"-b:v", options.videoBitrate});
+                    if (!options.audioBitrate.empty() && options.audioCodec != "copy")
+                        args.insert(args.end(), {"-b:a", options.audioBitrate});
 
-                    if (opts.resolution == "1080p") args.insert(args.end(), {"-vf", "scale=-2:1080"});
-                    else if (opts.resolution == "720p") args.insert(args.end(), {"-vf", "scale=-2:720"});
-                    else if (opts.resolution == "480p") args.insert(args.end(), {"-vf", "scale=-2:480"});
+                    if (options.resolution == "1080p") args.insert(args.end(), {"-vf", "scale=-2:1080"});
+                    else if (options.resolution == "720p") args.insert(args.end(), {"-vf", "scale=-2:720"});
+                    else if (options.resolution == "480p") args.insert(args.end(), {"-vf", "scale=-2:480"});
                 }
 
                 args.push_back(outputUtf8);
@@ -163,10 +166,14 @@ namespace MediaConverter {
                     TaskManager::getInstance().appendTaskLog(taskId, "Conversion cancelled by user.");
                     TaskManager::getInstance().updateTaskStatus(taskId, "Cancelled");
                 } else {
-                    if (result == -1) TaskManager::getInstance().appendTaskLog(taskId,
-                        "Failed to run ffmpeg.exe. Make sure FFmpeg is available in the application folder or PATH.");
-                    else TaskManager::getInstance().appendTaskLog(taskId,
-                        "FFmpeg exited with code " + std::to_string(result) + ". Review the log above.");
+                    if (result == -1) {
+                        TaskManager::getInstance().appendTaskLog(taskId,
+                            "Failed to run " + Core::FFmpegExecutable() +
+                            ". Make sure FFmpeg is available in the application folder or PATH.");
+                    } else {
+                        TaskManager::getInstance().appendTaskLog(taskId,
+                            "FFmpeg exited with code " + std::to_string(result) + ". Review the log above.");
+                    }
                     TaskManager::getInstance().updateTaskStatus(taskId, "Failed");
                 }
             });

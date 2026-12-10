@@ -11,9 +11,9 @@ public:
     bool checkForUpdatesOnStartup = true;
     bool minimizeToTray = false;
     int threadLimit = 2;
-    std::string language = "en-US"; // en-US (default) or id-ID
+    std::string language = "en-US";
 
-    // Reads/writes settings.ini beside the executable (the app sets its working directory there).
+
     bool load();
     bool save() const;
 

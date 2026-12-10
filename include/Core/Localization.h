@@ -9,13 +9,18 @@
 #include <utility>
 #include <vector>
 
-// Centralized bilingual text for UI labels and user-facing task messages.
-// English (United States) is the canonical/default language.
+
 namespace Localization {
     struct Pair { const char* en; const char* id; };
 
     inline const std::vector<Pair>& Phrases() {
         static const std::vector<Pair> phrases = {
+            {"System tray integration is only available on Windows.", "Integrasi area notifikasi hanya tersedia pada Windows."},
+            {"Could not open the download folder.", "Tidak dapat membuka folder unduhan."},
+            {"Could not open the PDF output folder.", "Tidak dapat membuka folder keluaran PDF."},
+            {"Could not open the dependency folder.", "Tidak dapat membuka folder dependensi."},
+            {"Download / Update yt-dlp", "Unduh / Perbarui yt-dlp"},
+            {"Download yt-dlp", "Unduh yt-dlp"},
             {"Enter one item per line: a video/playlist URL supported by yt-dlp, or a song title in Artist - Title format. Empty lines are skipped.", "Masukkan satu item per baris: URL video/daftar putar yang didukung yt-dlp atau judul lagu dalam format Artis - Judul. Baris kosong akan dilewati."},
             {"Poppler is unpacked into tools/poppler. The official 64-bit Ghostscript installer is downloaded and launched separately.", "Poppler diekstrak ke tools/poppler. Program pemasang resmi Ghostscript 64-bit diunduh dan dijalankan secara terpisah."},
             {"Poppler is unpacked into tools/poppler. Ghostscript's official 64-bit installer is downloaded and launched separately.", "Poppler ditempatkan di tools/poppler. Program pemasang resmi Ghostscript 64-bit diunduh dan dijalankan secara terpisah."},
@@ -43,7 +48,6 @@ namespace Localization {
             {"Failed to save settings.ini. Make sure the application folder is writable.", "Gagal menyimpan settings.ini. Pastikan folder aplikasi dapat ditulisi."},
             {"Bitrate only affects MP3, M4A, and AAC. FLAC and WAV are always lossless.", "Laju bit hanya memengaruhi MP3, M4A, dan AAC. FLAC dan WAV tidak kehilangan kualitas."},
             {"The latest version could not be verified; check your internet connection.", "Versi terbaru tidak dapat diverifikasi. Periksa koneksi internet Anda."},
-            {"The TikTok Downloader is under development and is intentionally disabled for now.", "Pengunduh TikTok masih dalam pengembangan dan untuk saat ini sengaja dinonaktifkan."},
             {"Follow the Windows installer wizard. When complete, refresh the status.", "Ikuti panduan installer Windows. Setelah selesai, perbarui statusnya."},
             {"No results. Check the song name, yt-dlp, or your internet connection.", "Tidak ada hasil. Periksa nama lagu, yt-dlp, atau koneksi internet."},
             {"The output folder follows the application's output directory setting.", "Folder tujuan mengikuti pengaturan lokasi keluaran aplikasi."},
@@ -81,11 +85,8 @@ namespace Localization {
             {"Dependency status: Ghostscript %s | Poppler %s", "Status dependensi: Ghostscript %s | Poppler %s"},
             {"Codec or bitrate contains invalid characters.", "Codec atau bitrate mengandung karakter yang tidak valid."},
             {"The PDF file was not found or cannot be read.", "File PDF tidak ditemukan atau tidak dapat dibaca."},
-            {"Windows could not open the PDF output folder.", "Windows tidak dapat membuka folder keluaran PDF."},
-            {"Windows could not open the dependency folder.", "Windows tidak dapat membuka folder dependensi."},
             {"Cancellation requested; stopping the process.", "Pembatalan diminta; proses sedang dihentikan."},
             {"Poppler pdfimages / pdfunite / pdftotext: %s", "Poppler pdfimages / pdfunite / pdftotext: %s"},
-            {"Windows could not open the download folder.", "Windows tidak dapat membuka folder unduhan."},
             {"Input file was not found or cannot be read.", "File input tidak ditemukan atau tidak dapat dibaca."},
             {"Select a PDF file and output folder first.", "Pilih file PDF dan folder output terlebih dahulu."},
             {"The output folder has not been configured.", "Folder output belum dikonfigurasi."},
@@ -342,47 +343,17 @@ namespace Localization {
             {"N/A", "N/A"},
             {"Log", "Log"},
             {"; ", "; "},
-            // Compatibility aliases for legacy UI literals. These are intentionally additional
-            // source forms so older Indonesian labels/log messages still localize correctly.
-            {"Open download folder", "Buka folder unduhan"},
-            {"Check tool status", "Periksa status alat"},
-            {"Bitrate only affects MP3, M4A, and AAC. FLAC and WAV are always lossless.", "Laju bit hanya memengaruhi MP3, M4A, dan AAC. FLAC dan WAV tidak kehilangan kualitas."},
-            {"Downloading requires internet access. Downloader tasks can be cancelled from Queue & History.", "Pengunduhan memerlukan akses internet. Tugas unduhan dapat dibatalkan melalui Antrean & Riwayat."},
-            {"Separate flags with spaces; use quotation marks for values containing spaces.", "Pisahkan opsi dengan spasi; gunakan tanda kutip untuk nilai yang mengandung spasi."},
-            {"Conversion output is saved in the FFmpeg_Output subfolder.", "Hasil konversi disimpan di subdirektori FFmpeg_Output."},
-            {"One place for downloads, media conversion, and PDF utilities.", "Satu tempat untuk unduhan, konversi media, dan alat bantu PDF."},
-            {"Add PDFs for compression, extraction, or merging.", "Tambahkan PDF untuk kompresi, ekstraksi, atau penggabungan."},
-            {"Tips: if a task fails, open Queue & History, select Log to review the cause, then use Retry after fixing the issue.", "Kiat: jika tugas gagal, buka Antrean & Riwayat, pilih Log untuk meninjau penyebabnya, lalu gunakan Coba lagi setelah masalah diperbaiki."},
-            {"The latest version could not be verified; check your internet connection.", "Versi terbaru belum dapat diverifikasi; cek koneksi internet."},
-            {"Latest yt-dlp version: %s", "Versi yt-dlp terbaru: %s"},
-            {"yt-dlp is already up to date.", "yt-dlp sudah versi terbaru."},
-            {"The TikTok Downloader is under development and is intentionally disabled for now.", "Pengunduh TikTok masih dalam pengembangan dan untuk saat ini sengaja dinonaktifkan."},
-            {"Language", "Bahasa"},
-            {"Download output directory", "Folder tujuan unduhan"},
-            {"The output folder has not been configured.", "Folder output belum diatur."},
-            {"Task cancelled", "Tugas dibatalkan"},
-            {"The task was cancelled before it started.", "Task dibatalkan sebelum dijalankan."},
-            {"Cancellation requested; stopping the process.", "Pembatalan diminta; proses sedang dihentikan."},
-            {"Retry added to the queue.", "Retry dimasukkan ke antrean."},
-            {"Windows could not open the dependency folder.", "Windows tidak dapat membuka folder dependency."},
-            {"Windows could not open the download folder.", "Windows tidak dapat membuka folder unduhan."},
+
+
             {"The TikTok Downloader is not enabled in this version.", "Pengunduh TikTok tidak diaktifkan pada versi ini."},
             {"The TikTok Downloader is not available in this version; the feature is intentionally disabled.", "Pengunduh TikTok tidak tersedia pada versi ini; fitur ini sengaja dinonaktifkan."},
-            {"The output folder has not been configured.", "Folder keluaran belum diatur."},
             {"PDF file was not found or could not be read.", "File PDF tidak ditemukan atau tidak dapat dibaca."},
-            {"Select a PDF file and output folder first.", "Pilih file PDF dan folder keluaran terlebih dahulu."},
-            {"Failed to create PDF output folder: ", "Gagal membuat folder keluaran PDF: "},
-            {"No items could be added. Fill in the list first.", "Tidak ada item yang dapat ditambahkan. Isi daftar terlebih dahulu."},
-            {"No new items; all supplied items were duplicates.", "Tidak ada item baru; semua item yang diberikan merupakan duplikat."},
-            {"Enter an artist or song title first.", "Masukkan nama artis atau judul lagu terlebih dahulu."},
             {" completed/failed task(s) removed from history.", " tugas selesai/gagal dihapus dari riwayat."},
             {"Searching for the latest Poppler release", "Mencari rilis Poppler terbaru"},
             {"Windows Poppler ZIP was not found in the latest release.", "ZIP Poppler Windows tidak ditemukan pada rilis terbaru."},
             {"Downloading the Poppler package", "Mengunduh paket Poppler"},
             {"Poppler SHA-256 hash mismatch; the archive was rejected.", "Hash SHA-256 Poppler tidak cocok; arsip ditolak."},
             {"Extracting and verifying the package", "Mengekstrak dan memverifikasi paket"},
-            {"The package was downloaded, but pdfimages.exe was not found after extraction.", "Paket berhasil diunduh, tetapi pdfimages.exe tidak ditemukan setelah diekstrak."},
-            {"Poppler was successfully installed in ", "Poppler berhasil dipasang di "},
             {"Searching for the official Ghostscript installer", "Mencari installer resmi Ghostscript"},
             {"The 64-bit Ghostscript installer was not found in the latest official release.", "Installer Ghostscript 64-bit tidak ditemukan pada rilis resmi terbaru."},
             {"Downloading the Ghostscript installer", "Mengunduh installer Ghostscript"},
@@ -391,12 +362,6 @@ namespace Localization {
             {"Official installer launched: ", "Installer resmi dijalankan: "},
             {"Follow the Windows installer wizard. When finished, click Refresh status.", "Ikuti panduan instalasi Windows. Setelah selesai, klik Perbarui status."},
             {"The Ghostscript installer is ready to launch", "Installer Ghostscript siap dijalankan"},
-            {"Waiting...", "Menunggu..."},
-            {"Running...", "Berjalan..."},
-            {"Failed", "Gagal"},
-            {"Cancelled", "Dibatalkan"},
-            {"Stopping...", "Menghentikan..."},
-            {"Duration", "Durasi"},
             {" exited with code ", " keluar dengan kode "},
             {"Downloading ", "Mengunduh "},
             {"There are no completed tasks to remove.", "Tidak ada tugas selesai yang dapat dihapus."},
@@ -411,16 +376,7 @@ namespace Localization {
             {"PDF Split Pages: ", "Pisahkan Halaman PDF: "},
             {"PDF Render PNG: ", "Render PDF ke PNG: "},
             {"PDF Merge: ", "Gabungkan PDF: "},
-            {"Download yt-dlp.exe", "Unduh yt-dlp.exe"},
-            {"Download FFmpeg", "Unduh FFmpeg"},
-            {"That file is already in the batch list.", "File tersebut sudah ada dalam daftar massal."},
-            {"That PDF is already in the batch list.", "PDF tersebut sudah ada dalam daftar massal."},
-            {"Select a media file first.", "Pilih file media terlebih dahulu."},
-            {"Select a PDF file first.", "Pilih file PDF terlebih dahulu."},
-            {"Folder changed, but settings.ini could not be saved.", "Folder berubah, tetapi settings.ini tidak dapat disimpan."},
             {"Review the log above.", "Periksa log di atas."},
-            {"Exception: ", "Pengecualian: "},
-            {"An unknown error occurred while executing the task.", "Terjadi kesalahan yang tidak diketahui saat menjalankan tugas."},
             {" PDF file(s) queued for the selected operation.", " file PDF ditambahkan ke antrean untuk operasi yang dipilih."},
             {" PDF file(s) queued for compression.", " file PDF ditambahkan ke antrean untuk dikompresi."},
             {" PDF file(s) queued for image extraction.", " file PDF ditambahkan ke antrean untuk ekstraksi gambar."},
@@ -432,7 +388,7 @@ namespace Localization {
             {"No such file or directory", "Berkas atau direktori tidak ditemukan"},
             {"File or directory not found", "Berkas atau direktori tidak ditemukan"},
             {"The system cannot find the path specified.", "Sistem tidak dapat menemukan jalur yang ditentukan."},
-            {"Invalid argument", "Argumen tidak valid"},
+            {"Invalid argument", "Argumen tidak valid"}
         };
         return phrases;
     }
@@ -440,8 +396,8 @@ namespace Localization {
     inline std::string Text(const std::string& source) {
         const bool indonesian = Settings::getInstance().language == "id-ID";
         using Entry = std::pair<std::string, std::string>;
-        // Group by first source character so long logs can be translated without repeatedly
-        // searching every dictionary entry. Translated output is never scanned again.
+
+
         static const auto tables = [] {
             std::pair<std::map<char, std::vector<Entry>>, std::map<char, std::vector<Entry>>> result;
             for (const Pair& p : Phrases()) {
@@ -496,7 +452,7 @@ namespace Localization {
     }
 
     inline const char* L(const char* text) {
-        // Use stable cached storage: several L() calls may be arguments to one ImGui call.
+
         static std::map<std::string, std::string> cache;
         static std::mutex cacheMutex;
         const std::string source = text ? text : "";

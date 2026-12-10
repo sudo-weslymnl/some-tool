@@ -18,7 +18,7 @@ namespace Downloader {
     struct TikTokOptions {
         std::string url;
         bool audioOnly = false;
-        std::string format = "mp4";   // "mp4" untuk video, atau mp3 / m4a / flac / wav
+        std::string format = "mp4";
     };
 
     struct MusicSearchOptions {

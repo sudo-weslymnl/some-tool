@@ -1,6 +1,7 @@
 #include "UI/AppUI.h"
 #include "UI/Theme.h"
 #include "Core/PathUtils.h"
+#include "Core/Platform.h"
 #include "Modules/Downloader.h"
 #include "Modules/MediaConverter.h"
 #include "Modules/PdfConverter.h"
@@ -11,7 +12,6 @@
 #include <imgui.h>
 #include <string>
 #include <cstdio>
-#include <cwchar>
 #include <chrono>
 #include <future>
 #include <algorithm>
@@ -24,11 +24,6 @@
 #include <filesystem>
 #include <system_error>
 #include <thread>
-#include <windows.h>
-#include <shellapi.h>
-#include <commdlg.h>
-#include <shlobj.h>
-#include <objbase.h>
 
 bool Localization::ImGuiComboBridge(const char* label, int* currentItem, const char* const items[], int itemCount,
                                       int popupMaxHeightInItems) {
@@ -39,42 +34,9 @@ namespace AppUI {
 
     static std::string g_uiMessage;
 
-    std::string OpenWinFileDialog() {
-        OPENFILENAMEW ofn{};
-        wchar_t szFile[2048] = {};
-        ofn.lStructSize = sizeof(ofn);
-        ofn.hwndOwner = nullptr;
-        ofn.lpstrFile = szFile;
-        ofn.nMaxFile = static_cast<DWORD>(IM_ARRAYSIZE(szFile));
-        ofn.lpstrFilter = (Settings::getInstance().language == "id-ID")
-            ? L"Semua File\0*.*\0File Media\0*.mp4;*.mkv;*.avi;*.mov;*.mp3;*.wav;*.flac;*.aac\0File PDF\0*.pdf\0"
-            : L"All Files\0*.*\0Media Files\0*.mp4;*.mkv;*.avi;*.mov;*.mp3;*.wav;*.flac;*.aac\0PDF Files\0*.pdf\0";
-        ofn.nFilterIndex = 1;
-        ofn.Flags = OFN_PATHMUSTEXIST | OFN_FILEMUSTEXIST | OFN_NOCHANGEDIR;
-
-        if (GetOpenFileNameW(&ofn) != TRUE) return {};
-        return Core::PathToUtf8(std::filesystem::path(szFile));
-    }
-
-    static std::string BrowseForFolder() {
-        const HRESULT coResult = CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
-        const bool shouldUninitialize = (coResult == S_OK || coResult == S_FALSE);
-
-        BROWSEINFOW browse{};
-        browse.lpszTitle = (Settings::getInstance().language == "id-ID") ? L"Pilih folder download" : L"Choose download folder";
-        browse.ulFlags = BIF_RETURNONLYFSDIRS | BIF_NEWDIALOGSTYLE;
-        PIDLIST_ABSOLUTE item = SHBrowseForFolderW(&browse);
-        std::string result;
-        if (item) {
-            wchar_t folder[MAX_PATH] = {};
-            if (SHGetPathFromIDListW(item, folder)) {
-                result = Core::PathToUtf8(std::filesystem::path(folder));
-            }
-            CoTaskMemFree(item);
-        }
-
-        if (shouldUninitialize) CoUninitialize();
-        return result;
+    static std::string ChooseInputFile(bool pdfOnly) {
+        const bool indonesian = Settings::getInstance().language == "id-ID";
+        return Core::ChooseFile(indonesian ? "Pilih berkas" : "Select file", pdfOnly);
     }
 
     static bool OpenOutputFolder() {
@@ -95,10 +57,8 @@ namespace AppUI {
             return false;
         }
 
-        const auto result = reinterpret_cast<INT_PTR>(
-            ShellExecuteW(nullptr, L"open", absDir.c_str(), nullptr, nullptr, SW_SHOWNORMAL));
-        if (result <= 32) {
-            g_uiMessage = "Windows could not open the download folder.";
+        if (!Core::OpenWithDefaultApplication(absDir)) {
+            g_uiMessage = "Could not open the download folder.";
             return false;
         }
         g_uiMessage.clear();
@@ -160,8 +120,8 @@ namespace AppUI {
 
     void RenderDashboardTab() {
         ImGui::Spacing();
-        ImGui::Text(Localization::L("All In One Tool by A3V"));
-        ImGui::TextDisabled(Localization::L("One place for downloads, media conversion, and PDF utilities."));
+        ImGui::Text("%s", Localization::L("All In One Tool by A3V"));
+        ImGui::TextDisabled("%s", Localization::L("One place for downloads, media conversion, and PDF utilities."));
         ImGui::Separator();
         ImGui::Spacing();
 
@@ -193,7 +153,7 @@ namespace AppUI {
         }
 
         ImGui::Spacing();
-        ImGui::Text(Localization::L("Quick actions"));
+        ImGui::Text("%s", Localization::L("Quick actions"));
         if (ImGui::Button(Localization::L("Open download folder"), ImVec2(190, 34))) OpenOutputFolder();
         ImGui::SameLine();
         if (ImGui::Button(Localization::L("Check tool status"), ImVec2(160, 34)))
@@ -202,23 +162,23 @@ namespace AppUI {
         ImGui::Spacing();
         ImGui::Separator();
         const auto tools = Downloader::GetToolStatus();
-        ImGui::Text(Localization::L("Dependency status"));
+        ImGui::Text("%s", Localization::L("Dependency status"));
         ImGui::BulletText(Localization::L("yt-dlp: %s"), tools.ytDlpVersion.empty() ? Localization::L("not found") : tools.ytDlpVersion.c_str());
         ImGui::BulletText(Localization::L("FFmpeg: %s"), tools.ffmpegVersion.empty() ? Localization::L("not found") : tools.ffmpegVersion.c_str());
         ImGui::BulletText(Localization::L("Ghostscript: %s"), PdfConverter::IsGhostscriptAvailable() ? Localization::L("detected") : Localization::L("not detected"));
-        ImGui::BulletText(Localization::L("Poppler pdfimages: %s"), PdfConverter::IsPopplerToolAvailable("pdfimages.exe") ? Localization::L("detected") : Localization::L("not detected"));
+        ImGui::BulletText(Localization::L("Poppler pdfimages: %s"), PdfConverter::IsPopplerToolAvailable(Core::PopplerExecutable("pdfimages")) ? Localization::L("detected") : Localization::L("not detected"));
         ImGui::Spacing();
-        ImGui::TextWrapped(Localization::L("Tips: if a task fails, open Queue & History, select Log to review the cause, then use Retry after fixing the issue."));
-        ImGui::TextDisabled(Localization::L("The TikTok Downloader is under development and is intentionally disabled for now."));
+        ImGui::TextWrapped("%s", Localization::L("Tips: if a task fails, open Queue & History, select Log to review the cause, then use Retry after fixing the issue."));
+        ImGui::TextDisabled("%s", Localization::L("The TikTok Downloader is under development and is intentionally disabled for now."));
     }
 
     void RenderYouTubeTab() {
         ImGui::Spacing();
-        ImGui::Text(Localization::L("YouTube Advanced Suite (yt-dlp Engine)"));
+        ImGui::Text("%s", Localization::L("YouTube Advanced Suite (yt-dlp Engine)"));
         ImGui::Separator();
         ImGui::Spacing();
 
-        // Semua pilihan disimpan di sini (di luar if), supaya bisa dibaca saat tombol ditekan
+
         static char urlBuffer[1024] = "";
         static bool isAudioOnly = true;
 
@@ -248,7 +208,7 @@ namespace AppUI {
             Localization::Combo("Audio Format", &audioFormatIdx, audioFormats, IM_ARRAYSIZE(audioFormats));
             Localization::Combo("Audio Bitrate", &bitrateIdx, bitrateLabels, IM_ARRAYSIZE(bitrateLabels));
             ImGui::Checkbox(Localization::L("Embed Thumbnail into Audio"), &embedThumb);
-            ImGui::TextDisabled(Localization::L("Bitrate only affects MP3, M4A, and AAC. FLAC and WAV are always lossless."));
+            ImGui::TextDisabled("%s", Localization::L("Bitrate only affects MP3, M4A, and AAC. FLAC and WAV are always lossless."));
         } else {
             Localization::Combo("Video Quality / Resolution", &qualityIdx, qualityLabels, IM_ARRAYSIZE(qualityLabels));
         }
@@ -260,7 +220,7 @@ namespace AppUI {
         ImGui::Checkbox(Localization::L("Allow Playlist Download"), &downloadPlaylist);
         ImGui::Checkbox(Localization::L("Download & Embed Subtitles"), &embedSubs);
         ImGui::InputText(Localization::L("Custom yt-dlp Flags (Advanced)"), customArgsBuffer, sizeof(customArgsBuffer));
-        ImGui::TextDisabled(Localization::L("Separate flags with spaces; use quotation marks for values containing spaces."));
+        ImGui::TextDisabled("%s", Localization::L("Separate flags with spaces; use quotation marks for values containing spaces."));
 
         ImGui::Spacing();
         if (ImGui::Button(Localization::L("Start YouTube Download"), ImVec2(220, 35))) {
@@ -286,7 +246,7 @@ namespace AppUI {
 
     void RenderMusicSearchTab() {
         ImGui::Spacing();
-        ImGui::Text(Localization::L("Music Search Downloader (yt-dlp Engine)"));
+        ImGui::Text("%s", Localization::L("Music Search Downloader (yt-dlp Engine)"));
         ImGui::Separator();
         ImGui::Spacing();
 
@@ -299,8 +259,7 @@ namespace AppUI {
         static std::string statusText;
         static std::future<std::vector<Downloader::SearchResult>> searchFuture;
 
-        // Future owns the worker lifetime; closing the app will not leave a detached thread
-        // accessing UI state after static objects are destroyed.
+
         if (searching && searchFuture.valid() &&
             searchFuture.wait_for(std::chrono::milliseconds(0)) == std::future_status::ready) {
             try {
@@ -390,7 +349,7 @@ namespace AppUI {
 
     void RenderBatchTab() {
         ImGui::Spacing();
-        ImGui::Text(Localization::L("Batch Download from List"));
+        ImGui::Text("%s", Localization::L("Batch Download from List"));
         ImGui::Separator();
         ImGui::Spacing();
 
@@ -400,12 +359,12 @@ namespace AppUI {
         static const char* formatValues[] = { "mp3", "m4a", "flac", "opus", "wav" };
         static std::string lastResult;
 
-        ImGui::TextWrapped(Localization::L("Enter one item per line: a video/playlist URL supported by yt-dlp, or a song title in Artist - Title format. Empty lines are skipped."));
+        ImGui::TextWrapped("%s", Localization::L("Enter one item per line: a video/playlist URL supported by yt-dlp, or a song title in Artist - Title format. Empty lines are skipped."));
         ImGui::Spacing();
         const float batchListHeight = std::max(100.0f, ImGui::GetContentRegionAvail().y - 180.0f);
         ImGui::InputTextMultiline(Localization::L("##batchlist"), listBuffer, sizeof(listBuffer), ImVec2(-1, batchListHeight));
 
-        // Hitung jumlah item agar pengguna tahu berapa baris yang akan diproses.
+
         size_t itemCount = 0;
         {
             std::istringstream counter{std::string(listBuffer)};
@@ -454,7 +413,7 @@ namespace AppUI {
                     break;
                 }
 
-                // URL goes straight to yt-dlp; plain text is searched as a song title.
+
                 if (line.rfind("http://", 0) == 0 || line.rfind("https://", 0) == 0) {
                     Downloader::YouTubeOptions opts;
                     opts.url = line;
@@ -501,21 +460,21 @@ namespace AppUI {
             OpenOutputFolder();
         }
         ImGui::SameLine();
-        ImGui::TextDisabled(Localization::L("The output folder follows the application's output directory setting."));
+        ImGui::TextDisabled("%s", Localization::L("The output folder follows the application's output directory setting."));
     }
 
     void RenderTikTokTab() {
         ImGui::Spacing();
-        ImGui::Text(Localization::L("TikTok Video Downloader (No Watermark)"));
+        ImGui::Text("%s", Localization::L("TikTok Video Downloader (No Watermark)"));
         ImGui::Separator();
         ImGui::Spacing();
 
-        ImGui::TextColored(ImVec4(1.0f, 0.8f, 0.2f, 1.0f), Localization::L("COMING SOON"));
+        ImGui::TextColored(ImVec4(1.0f, 0.8f, 0.2f, 1.0f), "%s", Localization::L("COMING SOON"));
         ImGui::Spacing();
-        ImGui::TextDisabled(Localization::L("TikTok Downloader is under development and is not available yet."));
+        ImGui::TextDisabled("%s", Localization::L("TikTok Downloader is under development and is not available yet."));
         ImGui::Spacing();
 
-        // Input dan tombol dinonaktifkan (abu-abu), tidak bisa diklik
+
         ImGui::BeginDisabled(true);
         static char tiktokBuffer[512] = "";
         ImGui::InputText(Localization::L("TikTok URL"), tiktokBuffer, sizeof(tiktokBuffer));
@@ -529,8 +488,8 @@ namespace AppUI {
 
     void RenderMediaConverterTab() {
         ImGui::Spacing();
-        ImGui::Text(Localization::L("Media Converter Pro"));
-        ImGui::TextDisabled(Localization::L("Batch conversion, codec presets, and safer process handling."));
+        ImGui::Text("%s", Localization::L("Media Converter Pro"));
+        ImGui::TextDisabled("%s", Localization::L("Batch conversion, codec presets, and safer process handling."));
         ImGui::Separator();
         ImGui::Spacing();
 
@@ -539,7 +498,7 @@ namespace AppUI {
         ImGui::InputText(Localization::L("Input File Path"), inputBuffer, sizeof(inputBuffer));
         ImGui::SameLine();
         if (ImGui::Button(Localization::L("Browse##InputMedia"))) {
-            const std::string filePath = OpenWinFileDialog();
+            const std::string filePath = ChooseInputFile(false);
             if (!filePath.empty()) std::snprintf(inputBuffer, sizeof(inputBuffer), "%s", filePath.c_str());
         }
 
@@ -563,7 +522,7 @@ namespace AppUI {
         const char* speedLabels[] = { "Fastest (ultrafast)", "Fast (veryfast)", "Balanced (medium)", "Smaller file (slow)" };
         const char* speedValues[] = { "ultrafast", "veryfast", "medium", "slow" };
         Localization::Combo("Encoder Speed / Compression", &speedIdx, speedLabels, IM_ARRAYSIZE(speedLabels));
-        ImGui::TextDisabled(Localization::L("Encoding presets apply to H.264/HEVC; faster presets usually produce larger files."));
+        ImGui::TextDisabled("%s", Localization::L("Encoding presets apply to H.264/HEVC; faster presets usually produce larger files."));
 
         auto makeOptions = [&]() {
             MediaConverter::ConvertOptions options;
@@ -609,7 +568,7 @@ namespace AppUI {
         ImGui::Text(Localization::L("Batch conversion: %zu file"), batchPaths.size());
         const float mediaBatchHeight = std::max(80.0f, ImGui::GetContentRegionAvail().y - 115.0f);
         if (ImGui::BeginChild("MediaBatchFiles", ImVec2(0, mediaBatchHeight), true)) {
-            if (batchPaths.empty()) ImGui::TextDisabled(Localization::L("Add files above to create a batch conversion list."));
+            if (batchPaths.empty()) ImGui::TextDisabled("%s", Localization::L("Add files above to create a batch conversion list."));
             for (size_t i = 0; i < batchPaths.size(); ++i) {
                 ImGui::PushID(static_cast<int>(i));
                 ImGui::TextWrapped(Localization::L("%zu. %s"), i + 1, batchPaths[i].c_str());
@@ -637,28 +596,32 @@ namespace AppUI {
         ImGui::EndDisabled();
         ImGui::SameLine();
         if (ImGui::Button(Localization::L("Open output folder"), ImVec2(170, 34))) OpenOutputFolder();
-        ImGui::TextDisabled(Localization::L("Conversion output is saved in the FFmpeg_Output subfolder."));
+        ImGui::TextDisabled("%s", Localization::L("Conversion output is saved in the FFmpeg_Output subfolder."));
     }
 
     void RenderPdfConverterTab() {
         ImGui::Spacing();
-        ImGui::Text(Localization::L("PDF Tools Suite"));
-        ImGui::TextDisabled(Localization::L("Compress, merge, split, extract text/images, inspect metadata, and render pages."));
+        ImGui::Text("%s", Localization::L("PDF Tools Suite"));
+        ImGui::TextDisabled("%s", Localization::L("Compress, merge, split, extract text/images, inspect metadata, and render pages."));
         ImGui::Separator();
         ImGui::Spacing();
         ImGui::TextDisabled(Localization::L("Dependency status: Ghostscript %s | Poppler %s"),
             PdfConverter::IsGhostscriptAvailable() ? "ready" : "missing",
-            PdfConverter::IsPopplerToolAvailable("pdfimages.exe") ? "ready" : "missing");
-        if (ImGui::Button(Localization::L("Install / Update Poppler"), ImVec2(210, 31))) {
-            PdfConverter::DownloadPoppler();
-            g_uiMessage = "Poppler was added to the download queue. Monitor progress and logs in Queue & History.";
+            PdfConverter::IsPopplerToolAvailable(Core::PopplerExecutable("pdfimages")) ? "ready" : "missing");
+        if (PdfConverter::DependencyInstallSupported()) {
+            if (ImGui::Button(Localization::L("Install / Update Poppler"), ImVec2(210, 31))) {
+                PdfConverter::DownloadPoppler();
+                g_uiMessage = "Poppler was added to the download queue. Monitor progress and logs in Queue & History.";
+            }
+            ImGui::SameLine();
+            if (ImGui::Button(Localization::L("Download Ghostscript installer"), ImVec2(245, 31))) {
+                PdfConverter::DownloadGhostscriptInstaller();
+                g_uiMessage = "The Ghostscript installer was queued. Complete the installation wizard when it opens.";
+            }
+            ImGui::SameLine();
+        } else {
+            ImGui::TextWrapped("%s", PdfConverter::DependencyInstallHint().c_str());
         }
-        ImGui::SameLine();
-        if (ImGui::Button(Localization::L("Download Ghostscript installer"), ImVec2(245, 31))) {
-            PdfConverter::DownloadGhostscriptInstaller();
-            g_uiMessage = "The Ghostscript installer was queued. Complete the installation wizard when it opens.";
-        }
-        ImGui::SameLine();
         if (ImGui::Button(Localization::L("Refresh PDF tools"), ImVec2(150, 31))) PdfConverter::RefreshDependencyStatus();
         ImGui::Spacing();
 
@@ -679,7 +642,7 @@ namespace AppUI {
         ImGui::InputText(Localization::L("PDF file path"), pdfInputBuffer, sizeof(pdfInputBuffer));
         ImGui::SameLine();
         if (ImGui::Button(Localization::L("Browse##InputPDF"))) {
-            const std::string filePath = OpenWinFileDialog();
+            const std::string filePath = ChooseInputFile(true);
             if (!filePath.empty()) std::snprintf(pdfInputBuffer, sizeof(pdfInputBuffer), "%s", filePath.c_str());
         }
         ImGui::SetNextItemWidth(300.0f);
@@ -701,7 +664,7 @@ namespace AppUI {
 
         ImGui::Spacing();
         ImGui::Separator();
-        ImGui::Text(Localization::L("Additional PDF tools"));
+        ImGui::Text("%s", Localization::L("Additional PDF tools"));
         ImGui::SetNextItemWidth(320.0f);
         Localization::Combo("Operation", &extraOpIdx, extraOps, IM_ARRAYSIZE(extraOps));
         if (extraOpIdx == 3) {
@@ -747,7 +710,7 @@ namespace AppUI {
         ImGui::Text(Localization::L("Batch list: %zu PDF"), pdfBatchPaths.size());
         const float pdfBatchHeight = std::max(70.0f, ImGui::GetContentRegionAvail().y - 120.0f);
         if (ImGui::BeginChild("PdfBatchFiles", ImVec2(0, pdfBatchHeight), true)) {
-            if (pdfBatchPaths.empty()) ImGui::TextDisabled(Localization::L("Add PDFs for compression, extraction, or merging."));
+            if (pdfBatchPaths.empty()) ImGui::TextDisabled("%s", Localization::L("Add PDFs for compression, extraction, or merging."));
             for (size_t i = 0; i < pdfBatchPaths.size(); ++i) {
                 ImGui::PushID(static_cast<int>(i));
                 ImGui::TextWrapped(Localization::L("%zu. %s"), i + 1, pdfBatchPaths[i].c_str());
@@ -780,25 +743,25 @@ namespace AppUI {
         if (ImGui::Button(Localization::L("Clear batch"), ImVec2(125, 32))) pdfBatchPaths.clear();
         ImGui::SameLine();
         if (ImGui::Button(Localization::L("Open PDF output"), ImVec2(155, 32))) {
-            const auto folder = Core::PathFromUtf8(Settings::getInstance().outputDirectory) / L"PDF_Tools";
+            const auto folder = Core::PathFromUtf8(Settings::getInstance().outputDirectory) /
+                Core::PathFromUtf8("PDF_Tools");
             std::error_code ec;
             std::filesystem::create_directories(folder, ec);
             if (!ec) {
                 const auto absoluteFolder = std::filesystem::absolute(folder, ec);
-                if (!ec) {
-                    const auto opened = reinterpret_cast<INT_PTR>(ShellExecuteW(nullptr, L"open", absoluteFolder.c_str(), nullptr, nullptr, SW_SHOWNORMAL));
-                    if (opened <= 32) g_uiMessage = "Windows could not open the PDF output folder.";
+                if (!ec && !Core::OpenWithDefaultApplication(absoluteFolder)) {
+                    g_uiMessage = "Could not open the PDF output folder.";
                 }
             }
             if (ec) g_uiMessage = "Failed to open the PDF output folder: " + ec.message();
         }
-        ImGui::TextDisabled(Localization::L("Output: [download folder]/PDF_Tools. Unavailable tools can be downloaded from Settings > PDF Dependencies."));
+        ImGui::TextDisabled("%s", Localization::L("Output: [download folder]/PDF_Tools. Unavailable tools can be downloaded from Settings > PDF Dependencies."));
     }
 
     void RenderQueueTab() {
         ImGui::Spacing();
-        ImGui::Text(Localization::L("Queue Manager & History"));
-        ImGui::TextDisabled(Localization::L("Cancel queued/running tasks, retry failures, inspect logs, and clean up history."));
+        ImGui::Text("%s", Localization::L("Queue Manager & History"));
+        ImGui::TextDisabled("%s", Localization::L("Cancel queued/running tasks, retry failures, inspect logs, and clean up history."));
         ImGui::Separator();
         ImGui::Spacing();
 
@@ -812,7 +775,7 @@ namespace AppUI {
         }
         ImGui::SameLine();
         static int filterIdx = 0;
-        const char* filters[] = { "Semua task", "Queued", "Running", "Completed", "Failed", "Cancelled" };
+        const char* filters[] = { "All tasks", "Queued", "Running", "Completed", "Failed", "Cancelled" };
         ImGui::SetNextItemWidth(155.0f);
         Localization::Combo("Filter##queue", &filterIdx, filters, IM_ARRAYSIZE(filters));
 
@@ -836,9 +799,9 @@ namespace AppUI {
         ImGui::TextDisabled(Localization::L("Showing %zu of %zu task(s)."), visible.size(), tasks.size());
         if (visible.empty()) {
             ImGui::Spacing();
-            ImGui::TextDisabled(Localization::L(tasks.empty() ? "There are no tasks in the queue or history yet." : "No tasks match this filter."));
+            ImGui::TextDisabled("%s", Localization::L(tasks.empty() ? "There are no tasks in the queue or history yet." : "No tasks match this filter."));
         } else {
-            // The progress bar and Log button both fill the row height, keeping Queue rows uniform.
+
             const float rowHeight = ImGui::GetFrameHeight() + 4.0f;
             const float textOffsetY = (rowHeight - ImGui::GetTextLineHeight()) * 0.5f;
             ImGui::PushStyleVar(ImGuiStyleVar_CellPadding, ImVec2(4.0f, 0.0f));
@@ -897,12 +860,12 @@ namespace AppUI {
 
                     ImGui::TableSetColumnIndex(3);
                     ImGui::SetCursorPosY(ImGui::GetCursorPosY() + textOffsetY);
-                    if (task.status == "Queued") ImGui::TextDisabled(Localization::L("Queued"));
-                    else if (task.status == "Running") ImGui::TextColored(ImVec4(1.0f, 0.76f, 0.25f, 1.0f), Localization::L("Running"));
-                    else if (task.status == "Cancelling") ImGui::TextColored(ImVec4(1.0f, 0.55f, 0.25f, 1.0f), Localization::L("Cancelling"));
-                    else if (task.status == "Completed") ImGui::TextColored(ImVec4(0.22f, 0.80f, 0.40f, 1.0f), Localization::L("Completed"));
-                    else if (task.status == "Cancelled") ImGui::TextDisabled(Localization::L("Cancelled"));
-                    else ImGui::TextColored(ImVec4(0.95f, 0.30f, 0.30f, 1.0f), Localization::L("Failed"));
+                    if (task.status == "Queued") ImGui::TextDisabled("%s", Localization::L("Queued"));
+                    else if (task.status == "Running") ImGui::TextColored(ImVec4(1.0f, 0.76f, 0.25f, 1.0f), "%s", Localization::L("Running"));
+                    else if (task.status == "Cancelling") ImGui::TextColored(ImVec4(1.0f, 0.55f, 0.25f, 1.0f), "%s", Localization::L("Cancelling"));
+                    else if (task.status == "Completed") ImGui::TextColored(ImVec4(0.22f, 0.80f, 0.40f, 1.0f), "%s", Localization::L("Completed"));
+                    else if (task.status == "Cancelled") ImGui::TextDisabled("%s", Localization::L("Cancelled"));
+                    else ImGui::TextColored(ImVec4(0.95f, 0.30f, 0.30f, 1.0f), "%s", Localization::L("Failed"));
 
                     ImGui::TableSetColumnIndex(4);
                     ImGui::PushID(task.id);
@@ -968,7 +931,7 @@ namespace AppUI {
 
     void RenderSettingsTab() {
         ImGui::Spacing();
-        ImGui::Text(Localization::L("Settings & Dependency Manager"));
+        ImGui::Text("%s", Localization::L("Settings & Dependency Manager"));
         ImGui::Separator();
         ImGui::Spacing();
 
@@ -980,7 +943,7 @@ namespace AppUI {
             if (!settings.save()) g_uiMessage = "Failed to save language preference to settings.ini.";
         }
         ImGui::SameLine();
-        ImGui::TextDisabled(Localization::L("The language change applies immediately."));
+        ImGui::TextDisabled("%s", Localization::L("The language change applies immediately."));
         ImGui::Separator();
         static char dirBuffer[2048] = {};
         static std::string lastSyncedDirectory;
@@ -989,11 +952,12 @@ namespace AppUI {
             lastSyncedDirectory = settings.outputDirectory;
         }
 
-        ImGui::Text(Localization::L("Download output directory"));
+        ImGui::Text("%s", Localization::L("Download output directory"));
         ImGui::SetNextItemWidth(-1.0f);
         ImGui::InputText(Localization::L("##outputDirectory"), dirBuffer, sizeof(dirBuffer));
         if (ImGui::Button(Localization::L("Choose folder..."), ImVec2(145, 32))) {
-            const std::string selected = BrowseForFolder();
+            const std::string selected = Core::ChooseFolder(
+                settings.language == "id-ID" ? "Pilih folder unduhan" : "Choose download folder");
             if (!selected.empty()) std::snprintf(dirBuffer, sizeof(dirBuffer), "%s", selected.c_str());
         }
         ImGui::SameLine();
@@ -1029,15 +993,19 @@ namespace AppUI {
             if (!settings.save()) g_uiMessage = "Failed to save settings.ini.";
         }
 
-        bool minimizeToTray = settings.minimizeToTray;
-        if (ImGui::Checkbox(Localization::L("Minimize to system tray when closing/minimizing"), &minimizeToTray)) {
-            settings.minimizeToTray = minimizeToTray;
-            TrayIcon::SetEnabled(minimizeToTray);
-            if (settings.save()) {
-                g_uiMessage = minimizeToTray
-                    ? "System tray is enabled. Close/minimize the window to hide the app; right-click the tray icon to exit."
-                    : "System tray is disabled.";
-            } else g_uiMessage = "Failed to save settings.ini.";
+        if (TrayIcon::IsSupported()) {
+            bool minimizeToTray = settings.minimizeToTray;
+            if (ImGui::Checkbox(Localization::L("Minimize to system tray when closing/minimizing"), &minimizeToTray)) {
+                settings.minimizeToTray = minimizeToTray;
+                TrayIcon::SetEnabled(minimizeToTray);
+                if (settings.save()) {
+                    g_uiMessage = minimizeToTray
+                        ? "System tray is enabled. Close/minimize the window to hide the app; right-click the tray icon to exit."
+                        : "System tray is disabled.";
+                } else g_uiMessage = "Failed to save settings.ini.";
+            }
+        } else {
+            ImGui::TextDisabled("%s", Localization::L("System tray integration is only available on Windows."));
         }
 
         int workerLimit = TaskManager::getInstance().getWorkerLimit();
@@ -1046,7 +1014,7 @@ namespace AppUI {
             TaskManager::getInstance().setWorkerLimit(workerLimit);
             if (!settings.save()) g_uiMessage = "Failed to save settings.ini.";
         }
-        ImGui::TextDisabled(Localization::L("Concurrency limits apply without recreating the worker pool. A limit of 2 is balanced for most connections."));
+        ImGui::TextDisabled("%s", Localization::L("Concurrency limits apply without recreating the worker pool. A limit of 2 is balanced for most connections."));
         if (ImGui::Button(Localization::L("Save settings"), ImVec2(170, 32))) {
             if (settings.save()) g_uiMessage = "Settings saved successfully.";
             else g_uiMessage = "Failed to save settings.ini. Make sure the application folder is writable.";
@@ -1054,22 +1022,22 @@ namespace AppUI {
 
         ImGui::Spacing();
         ImGui::Separator();
-        ImGui::Text(Localization::L("Dependency status"));
+        ImGui::Text("%s", Localization::L("Dependency status"));
         const Downloader::ToolStatus tools = Downloader::GetToolStatus();
-        ImGui::BulletText(Localization::L("yt-dlp.exe: %s"), tools.ytDlpVersion.empty() ? Localization::L("not found") : tools.ytDlpVersion.c_str());
+        ImGui::BulletText(Localization::L("yt-dlp: %s"), tools.ytDlpVersion.empty() ? Localization::L("not found") : tools.ytDlpVersion.c_str());
         if (!tools.ytDlpLatest.empty() && !tools.ytDlpVersion.empty()) {
             if (tools.ytDlpLatest == tools.ytDlpVersion)
-                ImGui::TextColored(ImVec4(0.22f, 0.80f, 0.40f, 1.0f), Localization::L("yt-dlp is already up to date."));
+                ImGui::TextColored(ImVec4(0.22f, 0.80f, 0.40f, 1.0f), "%s", Localization::L("yt-dlp is already up to date."));
             else
                 ImGui::TextColored(ImVec4(1.0f, 0.76f, 0.25f, 1.0f), Localization::L("Latest yt-dlp version: %s"), tools.ytDlpLatest.c_str());
         } else if (settings.checkForUpdatesOnStartup && !tools.ytDlpVersion.empty()) {
-            ImGui::TextDisabled(Localization::L("The latest version could not be verified; check your internet connection."));
+            ImGui::TextDisabled("%s", Localization::L("The latest version could not be verified; check your internet connection."));
         }
         ImGui::BulletText(Localization::L("FFmpeg: %s"), tools.ffmpegVersion.empty() ? Localization::L("not found") : tools.ffmpegVersion.c_str());
         ImGui::BulletText(Localization::L("Ghostscript (PDF compress): %s"), PdfConverter::IsGhostscriptAvailable() ? Localization::L("detected") : Localization::L("not detected"));
-        ImGui::BulletText(Localization::L("Poppler pdfimages (extract images): %s"), PdfConverter::IsPopplerToolAvailable("pdfimages.exe") ? Localization::L("detected") : Localization::L("not detected"));
-        ImGui::BulletText(Localization::L("Poppler pdfunite (merge): %s"), PdfConverter::IsPopplerToolAvailable("pdfunite.exe") ? Localization::L("detected") : Localization::L("not detected"));
-        ImGui::BulletText(Localization::L("Poppler pdftotext (extract text): %s"), PdfConverter::IsPopplerToolAvailable("pdftotext.exe") ? Localization::L("detected") : Localization::L("not detected"));
+        ImGui::BulletText(Localization::L("Poppler pdfimages (extract images): %s"), PdfConverter::IsPopplerToolAvailable(Core::PopplerExecutable("pdfimages")) ? Localization::L("detected") : Localization::L("not detected"));
+        ImGui::BulletText(Localization::L("Poppler pdfunite (merge): %s"), PdfConverter::IsPopplerToolAvailable(Core::PopplerExecutable("pdfunite")) ? Localization::L("detected") : Localization::L("not detected"));
+        ImGui::BulletText(Localization::L("Poppler pdftotext (extract text): %s"), PdfConverter::IsPopplerToolAvailable(Core::PopplerExecutable("pdftotext")) ? Localization::L("detected") : Localization::L("not detected"));
         if (ImGui::Button(Localization::L("Refresh status"), ImVec2(155, 32))) {
             PdfConverter::RefreshDependencyStatus();
             Downloader::RefreshToolStatusAsync(true);
@@ -1077,21 +1045,27 @@ namespace AppUI {
 
         ImGui::Spacing();
         ImGui::Separator();
-        ImGui::Text(Localization::L("PDF Dependencies"));
-        ImGui::TextDisabled(Localization::L("Poppler is unpacked into tools/poppler. Ghostscript's official 64-bit installer is downloaded and launched separately."));
+        ImGui::Text("%s", Localization::L("PDF Dependencies"));
+        if (PdfConverter::DependencyInstallSupported()) {
+            ImGui::TextDisabled("%s", Localization::L("Poppler is unpacked into tools/poppler. Ghostscript's official 64-bit installer is downloaded and launched separately."));
+        } else {
+            ImGui::TextWrapped("%s", PdfConverter::DependencyInstallHint().c_str());
+        }
         ImGui::BulletText(Localization::L("Ghostscript: %s"), PdfConverter::IsGhostscriptAvailable() ? Localization::L("installed / detected") : Localization::L("not detected"));
         ImGui::BulletText(Localization::L("Poppler pdfimages / pdfunite / pdftotext: %s"),
-            (PdfConverter::IsPopplerToolAvailable("pdfimages.exe") &&
-             PdfConverter::IsPopplerToolAvailable("pdfunite.exe") &&
-             PdfConverter::IsPopplerToolAvailable("pdftotext.exe")) ? Localization::L("installed / detected") : Localization::L("not detected"));
-        if (ImGui::Button(Localization::L("Download / Install Poppler"), ImVec2(235, 36))) {
-            PdfConverter::DownloadPoppler();
-            g_uiMessage = "Poppler was added to the download queue. Monitor progress and logs in Queue & History.";
-        }
-        ImGui::SameLine();
-        if (ImGui::Button(Localization::L("Download Ghostscript 64-bit installer"), ImVec2(270, 36))) {
-            PdfConverter::DownloadGhostscriptInstaller();
-            g_uiMessage = "The official Ghostscript installer was added to the queue. Follow the installation wizard after downloading.";
+            (PdfConverter::IsPopplerToolAvailable(Core::PopplerExecutable("pdfimages")) &&
+             PdfConverter::IsPopplerToolAvailable(Core::PopplerExecutable("pdfunite")) &&
+             PdfConverter::IsPopplerToolAvailable(Core::PopplerExecutable("pdftotext"))) ? Localization::L("installed / detected") : Localization::L("not detected"));
+        if (PdfConverter::DependencyInstallSupported()) {
+            if (ImGui::Button(Localization::L("Download / Install Poppler"), ImVec2(235, 36))) {
+                PdfConverter::DownloadPoppler();
+                g_uiMessage = "Poppler was added to the download queue. Monitor progress and logs in Queue & History.";
+            }
+            ImGui::SameLine();
+            if (ImGui::Button(Localization::L("Download Ghostscript 64-bit installer"), ImVec2(270, 36))) {
+                PdfConverter::DownloadGhostscriptInstaller();
+                g_uiMessage = "The official Ghostscript installer was added to the queue. Follow the installation wizard after downloading.";
+            }
         }
         if (ImGui::Button(Localization::L("Open PDF dependency folder"), ImVec2(220, 32))) {
             const auto folder = Core::PathFromUtf8(PdfConverter::PopplerInstallLocation()).parent_path();
@@ -1099,23 +1073,23 @@ namespace AppUI {
             std::filesystem::create_directories(folder, ec);
             if (!ec) {
                 const auto absoluteFolder = std::filesystem::absolute(folder, ec);
-                if (!ec) {
-                    const auto opened = reinterpret_cast<INT_PTR>(ShellExecuteW(nullptr, L"open", absoluteFolder.c_str(), nullptr, nullptr, SW_SHOWNORMAL));
-                    if (opened <= 32) g_uiMessage = "Windows could not open the dependency folder.";
+                if (!ec && !Core::OpenWithDefaultApplication(absoluteFolder)) {
+                    g_uiMessage = "Could not open the dependency folder.";
                 }
             }
             if (ec) g_uiMessage = "Failed to open the dependency folder: " + ec.message();
         }
-        ImGui::TextDisabled(Localization::L("Downloading requires internet access. Downloader tasks can be cancelled from Queue & History."));
+        ImGui::TextDisabled("%s", Localization::L("Downloading requires internet access. Downloader tasks can be cancelled from Queue & History."));
 
         ImGui::Spacing();
         ImGui::Separator();
-        ImGui::Text(Localization::L("Portable binaries"));
-        if (ImGui::Button(Localization::L("Download / Update yt-dlp.exe"), ImVec2(220, 35))) Downloader::DownloadBinaries();
+        ImGui::Text("%s", Localization::L("Portable binaries"));
+        const std::string ytDlpButton = Localization::L("Download / Update yt-dlp");
+        if (ImGui::Button(ytDlpButton.c_str(), ImVec2(220, 35))) Downloader::DownloadBinaries();
         ImGui::SameLine();
         if (ImGui::Button(Localization::L("Download / Update FFmpeg"), ImVec2(220, 35))) Downloader::DownloadFFmpeg();
-        ImGui::TextDisabled(Localization::L("Updater downloads into the application folder. Use these buttons only when the network connection is stable."));
+        ImGui::TextDisabled("%s", Localization::L("Updater downloads into the application folder. Use these buttons only when the network connection is stable."));
 
     }
 
-} // namespace AppUI
+}

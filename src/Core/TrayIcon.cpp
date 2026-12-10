@@ -1,13 +1,17 @@
 #include "Core/TrayIcon.h"
 #include "Core/Settings.h"
 
-#include <windows.h>
-#include <shellapi.h>
 #include <algorithm>
 #include <mutex>
 #include <string>
 #include <utility>
 
+#if defined(_WIN32)
+#include <windows.h>
+#include <shellapi.h>
+#endif
+
+#if defined(_WIN32)
 namespace TrayIcon {
     namespace {
         constexpr UINT kTrayMessage = WM_APP + 0x4A1;
@@ -74,9 +78,11 @@ namespace TrayIcon {
             GetCursorPos(&point);
             HMENU menu = CreatePopupMenu();
             if (!menu) return;
-            AppendMenuW(menu, MF_STRING, kMenuRestore, Settings::getInstance().language == "id-ID" ? L"Buka All In One Tool" : L"Open All In One Tool");
+            const bool indonesian = Settings::getInstance().language == "id-ID";
+            AppendMenuW(menu, MF_STRING, kMenuRestore,
+                indonesian ? L"Buka All In One Tool" : L"Open All In One Tool");
             AppendMenuW(menu, MF_SEPARATOR, 0, nullptr);
-            AppendMenuW(menu, MF_STRING, kMenuExit, Settings::getInstance().language == "id-ID" ? L"Keluar" : L"Exit");
+            AppendMenuW(menu, MF_STRING, kMenuExit, indonesian ? L"Keluar" : L"Exit");
             SetForegroundWindow(g_window);
             const UINT command = TrackPopupMenu(menu,
                 TPM_RIGHTBUTTON | TPM_RETURNCMD | TPM_NONOTIFY,
@@ -105,6 +111,10 @@ namespace TrayIcon {
             return g_previousProc ? CallWindowProcW(g_previousProc, hwnd, message, wParam, lParam)
                                   : DefWindowProcW(hwnd, message, wParam, lParam);
         }
+    }
+
+    bool IsSupported() {
+        return true;
     }
 
     void Initialize(void* nativeWindow, bool enabled, std::function<void()> requestExit) {
@@ -146,3 +156,18 @@ namespace TrayIcon {
         g_icon.uFlags = NIF_MESSAGE | NIF_ICON | NIF_TIP;
     }
 }
+#else
+namespace TrayIcon {
+    bool IsSupported() {
+        return false;
+    }
+
+    void Initialize(void*, bool, std::function<void()>) {}
+
+    void SetEnabled(bool) {}
+
+    void Shutdown() {}
+
+    void ShowNotification(const std::string&, const std::string&) {}
+}
+#endif

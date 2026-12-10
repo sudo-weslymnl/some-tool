@@ -55,8 +55,8 @@ void TaskManager::workerLoop() {
 
             if (stop && tasks.empty()) return;
             if (tasks.empty()) continue;
-            // During shutdown cancellation requests are issued first. Keep the concurrency
-            // limit respected in normal operation, while allowing shutdown to drain safely.
+
+
             if (!stop && activeWorkers >= workerLimit) continue;
 
             item = std::move(tasks.front());

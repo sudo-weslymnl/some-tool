@@ -1,35 +1,28 @@
 #include "UI/AppUI.h"
 #include "UI/Theme.h"
+#include "Core/Platform.h"
 #include "Core/Settings.h"
 #include "Core/TaskManager.h"
 #include "Core/TrayIcon.h"
 #include "Modules/Downloader.h"
+
 #include <GLFW/glfw3.h>
+#if defined(_WIN32)
 #define GLFW_EXPOSE_NATIVE_WIN32
 #include <GLFW/glfw3native.h>
+#endif
 #include <imgui.h>
 #include <imgui_impl_glfw.h>
 #include <imgui_impl_opengl3.h>
+
 #include <iostream>
-#include <windows.h>
 
 int main() {
-    // Use the executable directory as the working directory (also works with Unicode paths).
-    wchar_t exePath[MAX_PATH] = {};
-    const DWORD exeLength = GetModuleFileNameW(nullptr, exePath, MAX_PATH);
-    if (exeLength > 0 && exeLength < MAX_PATH) {
-        for (DWORD i = exeLength; i > 0; --i) {
-            if (exePath[i - 1] == L'\\' || exePath[i - 1] == L'/') {
-                exePath[i - 1] = L'\0';
-                break;
-            }
-        }
-        if (exePath[0] != L'\0') SetCurrentDirectoryW(exePath);
-    }
+    Core::UseExecutableDirectoryAsWorkingDirectory();
 
     Settings& settings = Settings::getInstance();
     settings.load();
-    TaskManager::getInstance(); // Initialize the worker pool after loading the saved concurrency setting.
+    TaskManager::getInstance();
 
     if (!glfwInit()) {
         std::cerr << "Failed to initialize GLFW\n";
@@ -48,7 +41,7 @@ int main() {
     }
 
     glfwMakeContextCurrent(window);
-    glfwSwapInterval(1); // VSync keeps idle GPU usage low.
+    glfwSwapInterval(1);
 
     IMGUI_CHECKVERSION();
     ImGui::CreateContext();
@@ -58,13 +51,18 @@ int main() {
     ImGui_ImplGlfw_InitForOpenGL(window, true);
     ImGui_ImplOpenGL3_Init("#version 330");
 
+#if defined(_WIN32)
     TrayIcon::Initialize(glfwGetWin32Window(window), settings.minimizeToTray, [window] {
         glfwSetWindowShouldClose(window, GLFW_TRUE);
     });
+#else
+    TrayIcon::Initialize(window, settings.minimizeToTray && TrayIcon::IsSupported(), [window] {
+        glfwSetWindowShouldClose(window, GLFW_TRUE);
+    });
+#endif
     Downloader::RefreshToolStatusAsync(settings.checkForUpdatesOnStartup);
 
     while (!glfwWindowShouldClose(window)) {
-        // Wait while idle, but wake periodically to refresh task progress.
         glfwWaitEventsTimeout(0.20);
 
         ImGui_ImplOpenGL3_NewFrame();
@@ -74,9 +72,10 @@ int main() {
         AppUI::RenderMainWindow();
 
         ImGui::Render();
-        int display_w = 0, display_h = 0;
-        glfwGetFramebufferSize(window, &display_w, &display_h);
-        glViewport(0, 0, display_w, display_h);
+        int displayWidth = 0;
+        int displayHeight = 0;
+        glfwGetFramebufferSize(window, &displayWidth, &displayHeight);
+        glViewport(0, 0, displayWidth, displayHeight);
         glClearColor(0.1f, 0.1f, 0.12f, 1.0f);
         glClear(GL_COLOR_BUFFER_BIT);
         ImGui_ImplOpenGL3_RenderDrawData(ImGui::GetDrawData());

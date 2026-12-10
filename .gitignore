@@ -1,6 +1,8 @@
 # Build output
 /build/
+/build-*/
 /cmake-build-*/
+/dist/
 
 # Compiled binaries and libraries
 *.exe
@@ -13,6 +15,8 @@
 # User-specific settings
 imgui.ini
 settings.ini
+/build/settings.ini
+/build-windows/settings.ini
 .env
 .env.*
 

@@ -1,27 +1,50 @@
 cmake_minimum_required(VERSION 3.20)
-project(AllInOneTool VERSION 1.0.0 LANGUAGES CXX)
+project(AllInOneTool VERSION 1.1.0 LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
+set(CMAKE_CXX_EXTENSIONS OFF)
 set(CMAKE_POSITION_INDEPENDENT_CODE ON)
+set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 
-# Options
-option(BUILD_SHARED_LIBS "Build shared libraries" OFF)
+if(NOT CMAKE_BUILD_TYPE AND NOT CMAKE_CONFIGURATION_TYPES)
+    set(CMAKE_BUILD_TYPE Release CACHE STRING "Build type" FORCE)
+endif()
 
-# Find Packages / Dependencies
+option(ALLINONE_USE_SYSTEM_GLFW "Use a system GLFW instead of the bundled copy" OFF)
+
 find_package(Threads REQUIRED)
 
-# Include directories
+set(GLFW_TARGET "")
+if(ALLINONE_USE_SYSTEM_GLFW)
+    find_package(glfw3 REQUIRED)
+    if(TARGET glfw)
+        set(GLFW_TARGET glfw)
+    elseif(TARGET glfw3)
+        set(GLFW_TARGET glfw3)
+    else()
+        message(FATAL_ERROR "glfw3 was found but no usable CMake target is available")
+    endif()
+endif()
+
+if(NOT GLFW_TARGET)
+    set(GLFW_BUILD_DOCS OFF CACHE BOOL "" FORCE)
+    set(GLFW_BUILD_TESTS OFF CACHE BOOL "" FORCE)
+    set(GLFW_BUILD_EXAMPLES OFF CACHE BOOL "" FORCE)
+    set(GLFW_INSTALL OFF CACHE BOOL "" FORCE)
+    add_subdirectory(external/glfw EXCLUDE_FROM_ALL)
+    set(GLFW_TARGET glfw)
+endif()
+
 include_directories(
     ${CMAKE_CURRENT_SOURCE_DIR}/include
     ${CMAKE_CURRENT_SOURCE_DIR}/external/imgui
     ${CMAKE_CURRENT_SOURCE_DIR}/external/imgui/backends
-    ${CMAKE_CURRENT_SOURCE_DIR}/external/nlohmann
 )
 
-# Source files
 set(SOURCES
     src/main.cpp
+    src/Core/Platform.cpp
     src/Core/TaskManager.cpp
     src/Core/Settings.cpp
     src/Core/PathUtils.cpp
@@ -32,7 +55,6 @@ set(SOURCES
     src/Modules/PdfConverter.cpp
     src/UI/Theme.cpp
     src/UI/AppUI.cpp
-    # Dear ImGui sources
     external/imgui/imgui.cpp
     external/imgui/imgui_draw.cpp
     external/imgui/imgui_tables.cpp
@@ -41,19 +63,20 @@ set(SOURCES
     external/imgui/backends/imgui_impl_opengl3.cpp
 )
 
-add_executable(AllInOneTool WIN32 ${SOURCES})
+add_executable(AllInOneTool ${SOURCES})
 
-# Mengatur agar nama file .exe output menjadi "All In One Tool by A3V"
-set_target_properties(AllInOneTool PROPERTIES OUTPUT_NAME "All In One Tool by A3V")
-
-# Platform specific libraries (Menggunakan glfw3 untuk Windows/MSYS2)
 if(WIN32)
-    target_link_libraries(AllInOneTool PRIVATE opengl32 glfw3 Threads::Threads comdlg32 gdi32 shell32 ole32)
+    set_target_properties(AllInOneTool PROPERTIES OUTPUT_NAME "All In One Tool by A3V" WIN32_EXECUTABLE TRUE)
+    target_link_libraries(AllInOneTool PRIVATE opengl32 ${GLFW_TARGET} Threads::Threads comdlg32 gdi32 shell32 ole32 uuid)
 elseif(APPLE)
-    find_library(COCOA_LIB Cocoa)
-    find_library(IOKIT_LIB IOKit)
-    find_library(COREVIDEO_LIB CoreVideo)
-    target_link_libraries(AllInOneTool PRIVATE ${COCOA_LIB} ${IOKIT_LIB} ${COREVIDEO_LIB} glfw3 Threads::Threads)
+    set_target_properties(AllInOneTool PROPERTIES OUTPUT_NAME "all-in-one-tool")
+    find_library(COCOA_LIB Cocoa REQUIRED)
+    find_library(IOKIT_LIB IOKit REQUIRED)
+    find_library(COREVIDEO_LIB CoreVideo REQUIRED)
+    find_package(OpenGL REQUIRED)
+    target_link_libraries(AllInOneTool PRIVATE OpenGL::GL ${GLFW_TARGET} Threads::Threads ${COCOA_LIB} ${IOKIT_LIB} ${COREVIDEO_LIB})
 else()
-    target_link_libraries(AllInOneTool PRIVATE GL glfw3 dl Threads::Threads)
+    set_target_properties(AllInOneTool PROPERTIES OUTPUT_NAME "all-in-one-tool")
+    find_package(OpenGL REQUIRED)
+    target_link_libraries(AllInOneTool PRIVATE OpenGL::GL ${GLFW_TARGET} Threads::Threads dl)
 endif()

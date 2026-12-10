@@ -29,7 +29,7 @@ namespace {
 bool Settings::load() {
     const auto configPath = Core::PathFromUtf8("settings.ini");
     std::ifstream input(configPath, std::ios::binary);
-    if (!input) return false; // Defaults remain active on first launch.
+    if (!input) return false;
 
     std::string line;
     while (std::getline(input, line)) {
@@ -50,7 +50,7 @@ bool Settings::load() {
             minimizeToTray = parseBool(trim(value), minimizeToTray);
         } else if (key == "threadLimit") {
             try { threadLimit = std::clamp(std::stoi(trim(value)), 1, 4); }
-            catch (...) { /* Keep the default if the file is malformed. */ }
+            catch (...) {  }
         } else if (key == "language") {
             const std::string selected = trim(value);
             language = (selected == "id-ID") ? "id-ID" : "en-US";
@@ -81,7 +81,7 @@ bool Settings::save() const {
     std::filesystem::rename(tempPath, configPath, ec);
     if (!ec) return true;
 
-    // Windows rename does not replace an existing destination; keep a best-effort fallback.
+
     ec.clear();
     std::filesystem::remove(configPath, ec);
     ec.clear();

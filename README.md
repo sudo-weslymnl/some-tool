@@ -68,8 +68,8 @@ The packaging script builds two variants:
 
 The script produces:
 
-- `dist/AllInOneTool-1.1.0-x86_64.AppImage` and `dist/AllInOneTool-1.1.0-linux-x86_64.tar.xz` — full variant.
-- `dist/AllInOneTool-1.1.0-vanilla-x86_64.AppImage` and `dist/AllInOneTool-1.1.0-vanilla-linux-x86_64.tar.xz` — vanilla variant.
+- `dist/AllInOneTool-1.1.1-x86_64.AppImage` and `dist/AllInOneTool-1.1.1-linux-x86_64.tar.xz` — full variant.
+- `dist/AllInOneTool-1.1.1-vanilla-x86_64.AppImage` and `dist/AllInOneTool-1.1.1-vanilla-linux-x86_64.tar.xz` — vanilla variant.
 
 The full variant is the right choice when the target machine has no yt-dlp, FFmpeg, Ghostscript, or Poppler installed. The vanilla variant is smaller and is meant for systems where those packages are already available:
 
@@ -80,7 +80,7 @@ sudo pacman -S --needed yt-dlp ffmpeg ghostscript poppler zenity
 Both variants store settings, downloads, and tool updates in `~/.local/share/all-in-one-tool`. If FUSE or AppImageLauncher interferes, run them with:
 
 ```bash
-APPIMAGE_EXTRACT_AND_RUN=1 ./dist/AllInOneTool-1.1.0-x86_64.AppImage
+APPIMAGE_EXTRACT_AND_RUN=1 ./dist/AllInOneTool-1.1.1-x86_64.AppImage
 ```
 
 Packaging the full variant requires `yt-dlp`, FFmpeg, Ghostscript, and Poppler on the build machine, plus network access for the yt-dlp and FFmpeg downloads.

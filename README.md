@@ -99,6 +99,16 @@ cmake --build build-windows
 
 The result is `build-windows/All In One Tool by A3V.exe`.
 
+### Running the Windows build on Linux with Proton
+
+Proton is a Wine-based runtime, not a compiler, so it cannot build the executable. It can run the cross-compiled one for testing:
+
+```bash
+./scripts/run-windows-proton.sh
+```
+
+The script detects Proton under the Steam directories and creates the prefix at `build-windows/proton-prefix`. Set `PROTON` to a specific Proton directory or `EXE` to another executable if needed. `build-windows` is ignored by Git.
+
 ## External tools
 
 - The full Linux package includes yt-dlp, FFmpeg, FFprobe, Ghostscript, Poppler, and their supporting files, so nothing has to be installed on the target machine.

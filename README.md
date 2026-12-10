@@ -120,3 +120,5 @@ The result is `build-windows/All In One Tool by A3V.exe`.
 - Pause/resume of a running external process is not included in this build. Use Cancel and Retry.
 - Music-search and tool-status subprocesses are asked to stop when the app exits.
 - The system tray integration is available on Windows only.
+
+About macOS, i will make it later but only the x86-64 not arm.

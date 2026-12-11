@@ -6,7 +6,7 @@ BUILD_DIR="${BUILD_DIR:-$ROOT/build}"
 DIST_DIR="${DIST_DIR:-$ROOT/dist}"
 CACHE_DIR="${CACHE_DIR:-$BUILD_DIR/package-cache}"
 APP_BINARY="${APP_BINARY:-$BUILD_DIR/all-in-one-tool}"
-VERSION="${VERSION:-1.1.2}"
+VERSION="${VERSION:-1.1.3}"
 ARCH="${ARCH:-x86_64}"
 VARIANT="${1:-all}"
 

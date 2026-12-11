@@ -32,6 +32,9 @@ int main() {
     glfwWindowHint(GLFW_CONTEXT_VERSION_MAJOR, 3);
     glfwWindowHint(GLFW_CONTEXT_VERSION_MINOR, 3);
     glfwWindowHint(GLFW_OPENGL_PROFILE, GLFW_OPENGL_CORE_PROFILE);
+    glfwWindowHintString(GLFW_WAYLAND_APP_ID, "all-in-one-tool");
+    glfwWindowHintString(GLFW_X11_CLASS_NAME, "all-in-one-tool");
+    glfwWindowHintString(GLFW_X11_INSTANCE_NAME, "all-in-one-tool");
 
     GLFWwindow* window = glfwCreateWindow(1280, 720, "All In One Tool by A3V", nullptr, nullptr);
     if (!window) {

@@ -1,93 +1,45 @@
 # All In One Tool by A3V
 
+![All In One Tool running on Linux](docs/screenshot.png)
+
 New update after a long time.
 
-Native C++ desktop app built with C++20, Dear ImGui, GLFW, OpenGL, yt-dlp, FFmpeg, Ghostscript, and Poppler. It runs on Windows and Linux.
+One desktop app for grabbing media from the web, converting it with FFmpeg, and working with PDFs. Written in C++20 with Dear ImGui, GLFW and OpenGL. Runs on Linux and Windows.
 
-## Features
+## What it does
 
-- YouTube download and audio extraction through `yt-dlp`.
-- Search YouTube for music and enqueue selected results.
-- Batch download from a list of URLs or `Artist - Title` queries, with duplicate suppression and a 200-item limit per action.
-- FFmpeg conversion for common video/audio formats, batch conversion, resolution options, and encoder speed presets.
-- PDF compression presets, merge, split, text/image extraction, metadata inspection, and page rendering.
-- Queue/history with progress information, latest output logs, cancellation, retry, status filters, history cleanup, and collision-safe output names for concurrent batch conversions.
-- Settings persisted to `settings.ini` beside the executable.
-- Optional dark/light theme, task concurrency setting, configurable output folder, tray minimize on Windows, and tray notifications for finished tasks while hidden.
-- Dependency status checks for yt-dlp, FFmpeg, Ghostscript, and Poppler tools.
+- Downloads video or audio with yt-dlp, including batch lists and YouTube search
+- Converts media through FFmpeg, with format, resolution, and speed presets
+- Compresses, merges, splits and renders PDFs, and pulls out text or images
+- Keeps everything in a task queue with logs, cancel and retry
+- Checks whether the external tools it needs are actually installed
 
-TikTok Downloader is intentionally disabled.
+TikTok Downloader is disabled for now.
 
-## Dependencies
+## Install
 
-### Linux (Arch / CachyOS)
-
-```bash
-sudo pacman -S --needed cmake ninja gcc clang pkgconf mesa \
-    libx11 libxrandr libxinerama libxcursor libxi wayland wayland-protocols \
-    yt-dlp ffmpeg ghostscript poppler zenity
-```
-
-`kdialog` can be used instead of `zenity` for file dialogs. GLFW is bundled in `external/glfw`, so no system GLFW package is required.
-
-### Windows
-
-Install MSYS2 UCRT64 with GCC, CMake, Ninja, and the OpenGL headers, or use a MinGW-w64 toolchain of your choice. GLFW is bundled.
+Grab an AppImage or the Windows `.exe` from the [releases page](https://github.com/sudo-weslymnl/some-tool/releases). There are two Linux builds: `full` ships every external tool inside the package, `vanilla` uses what you already have installed. Both keep settings and downloads in `~/.local/share/all-in-one-tool`.
 
 ## Build
 
 ### Linux
 
 ```bash
+sudo pacman -S --needed cmake ninja gcc pkgconf mesa \
+    libx11 libxrandr libxinerama libxcursor libxi wayland wayland-protocols
+
 cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
 cmake --build build
 ./build/all-in-one-tool
 ```
 
-### Windows (MSYS2 UCRT64)
+GLFW is vendored in `external/glfw`, so there is no system GLFW package to install. Link-time optimization is on by default; pass `-DALLINONE_ENABLE_LTO=OFF` if your toolchain does not support it.
 
-```bash
-cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
-cmake --build build
-```
+### Windows
 
-The executable is `build/All In One Tool by A3V.exe`.
+Install MSYS2 UCRT64 with GCC, CMake, Ninja and the OpenGL headers, then run the same two CMake commands. The result is `build/All In One Tool by A3V.exe`.
 
-### Linux packages
-
-The packaging script builds two variants:
-
-- **Full** bundles yt-dlp, FFmpeg, FFprobe, Ghostscript, Poppler, the required shared libraries, and the Ghostscript/Poppler data files. The target machine does not need to install any of them.
-- **Vanilla** bundles only the application and uses yt-dlp, FFmpeg, Ghostscript, and Poppler from the system.
-
-```bash
-./scripts/package-linux.sh all       # both variants
-./scripts/package-linux.sh full      # bundled dependencies
-./scripts/package-linux.sh vanilla   # system dependencies
-```
-
-The script produces:
-
-- `dist/AllInOneTool-1.1.1-x86_64.AppImage` and `dist/AllInOneTool-1.1.1-linux-x86_64.tar.xz` — full variant.
-- `dist/AllInOneTool-1.1.1-vanilla-x86_64.AppImage` and `dist/AllInOneTool-1.1.1-vanilla-linux-x86_64.tar.xz` — vanilla variant.
-
-The full variant is the right choice when the target machine has no yt-dlp, FFmpeg, Ghostscript, or Poppler installed. The vanilla variant is smaller and is meant for systems where those packages are already available:
-
-```bash
-sudo pacman -S --needed yt-dlp ffmpeg ghostscript poppler zenity
-```
-
-Both variants store settings, downloads, and tool updates in `~/.local/share/all-in-one-tool`. If FUSE or AppImageLauncher interferes, run them with:
-
-```bash
-APPIMAGE_EXTRACT_AND_RUN=1 ./dist/AllInOneTool-1.1.1-x86_64.AppImage
-```
-
-Packaging the full variant requires `yt-dlp`, FFmpeg, Ghostscript, and Poppler on the build machine, plus network access for the yt-dlp and FFmpeg downloads.
-
-### Cross-compiling the Windows executable from Linux
-
-The repository ships `cmake/toolchain-mingw-clang.cmake`. It uses clang with lld and a MinGW-w64 sysroot. Set `MINGW_SYSROOT` to a directory containing the MinGW `include` and `lib` folders:
+You can also cross-compile from Linux with clang, lld and a MinGW-w64 sysroot:
 
 ```bash
 MINGW_SYSROOT=/path/to/mingw64 \
@@ -97,38 +49,30 @@ cmake -S . -B build-windows -G Ninja \
 cmake --build build-windows
 ```
 
-The result is `build-windows/All In One Tool by A3V.exe`.
+The Windows executable only imports system DLLs, so it does not need a MinGW runtime next to it. To test it on Linux, `scripts/run-windows-proton.sh` runs it through Proton and keeps the prefix in `build-windows/proton-prefix`.
 
-### Running the Windows build on Linux with Proton
+## Packaging
 
-Proton is a Wine-based runtime, not a compiler, so it cannot build the executable. It can run the cross-compiled one for testing:
+`scripts/package-linux.sh` builds the AppImage and portable archive. With no argument it builds both variants:
 
 ```bash
-./scripts/run-windows-proton.sh
+./scripts/package-linux.sh          # full + vanilla
+./scripts/package-linux.sh full     # bundles yt-dlp, FFmpeg, Ghostscript, Poppler
+./scripts/package-linux.sh vanilla  # uses the tools installed on the system
 ```
 
-The script detects Proton under the Steam directories and creates the prefix at `build-windows/proton-prefix`. Set `PROTON` to a specific Proton directory or `EXE` to another executable if needed. `build-windows` is ignored by Git.
-
-## External tools
-
-- The full Linux package includes yt-dlp, FFmpeg, FFprobe, Ghostscript, Poppler, and their supporting files, so nothing has to be installed on the target machine.
-- The vanilla Linux package and a plain Linux build use `yt-dlp`, `ffmpeg`, and `ffprobe` from `PATH` or from the application folder. On Windows the names keep the `.exe` suffix.
-- Ghostscript is required for PDF compression. Windows uses `gswin64c.exe` / `gswin32c.exe`; Linux uses `gs`.
-- Poppler tools such as `pdfimages`, `pdfunite`, `pdftotext`, `pdfinfo`, `pdfseparate`, and `pdftoppm` are required for the PDF features.
-- On Linux, PDF dependencies can come from the system package manager or from the all-in-one package. The app shows the matching command in Settings > PDF Dependencies.
-- The built-in updater downloads portable yt-dlp and FFmpeg binaries into the application folder on both platforms. On Windows it can also download the Poppler package and the official Ghostscript installer.
+The full build downloads yt-dlp and FFmpeg once into `build/package-cache`, so the machine you package on needs network access. Output lands in `dist/`.
 
 ## Settings
 
-`settings.ini` is written beside the executable, and the working directory is switched there on startup. Back it up before moving or upgrading the app if you want to keep preferences.
+Settings are written to `settings.ini`. A portable build keeps the file next to the executable; a system-wide install falls back to `~/.local/share/all-in-one-tool`. Back it up before moving the app to another folder.
 
 ## Notes
 
-- yt-dlp progress can show a percentage and the latest speed/ETA/size line when the source reports it; hover over a progress bar for details.
-- External tools are started with argument vectors instead of composed shell strings, so paths with spaces and Unicode characters work.
-- Cancel terminates the process group started for the task (`SIGTERM`, then `SIGKILL` after a grace period on Linux; job termination on Windows).
-- Pause/resume of a running external process is not included in this build. Use Cancel and Retry.
-- Music-search and tool-status subprocesses are asked to stop when the app exits.
-- The system tray integration is available on Windows only.
+- External tools are started with argument vectors, not shell strings, so paths with spaces and Unicode work.
+- Cancel kills the whole process group: `SIGTERM` first, then `SIGKILL` after two seconds on Linux.
+- Pause and resume are not implemented. Use Cancel and Retry.
+- The tray icon only exists on Windows.
+- PDF features need Ghostscript and Poppler. On Linux the app shows the `pacman` command in Settings if they are missing.
 
 About macOS, i will make it later but only the x86-64 not arm.

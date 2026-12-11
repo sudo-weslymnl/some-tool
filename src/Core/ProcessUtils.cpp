@@ -324,8 +324,15 @@ namespace Core {
             }
 
             if (exited) {
-                DrainAvailable(pipes[0], pending, eof, onLine);
-                if (eof) break;
+                const auto deadline = std::chrono::steady_clock::now() + std::chrono::milliseconds(250);
+                for (;;) {
+                    DrainAvailable(pipes[0], pending, eof, onLine);
+                    if (eof || std::chrono::steady_clock::now() >= deadline) break;
+                    struct pollfd tail{};
+                    tail.fd = pipes[0];
+                    tail.events = POLLIN;
+                    poll(&tail, 1, 20);
+                }
                 break;
             }
         }

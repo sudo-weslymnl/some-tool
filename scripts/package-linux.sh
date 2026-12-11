@@ -6,7 +6,7 @@ BUILD_DIR="${BUILD_DIR:-$ROOT/build}"
 DIST_DIR="${DIST_DIR:-$ROOT/dist}"
 CACHE_DIR="${CACHE_DIR:-$BUILD_DIR/package-cache}"
 APP_BINARY="${APP_BINARY:-$BUILD_DIR/all-in-one-tool}"
-VERSION="${VERSION:-1.1.1}"
+VERSION="${VERSION:-1.1.2}"
 ARCH="${ARCH:-x86_64}"
 VARIANT="${1:-all}"
 
@@ -129,26 +129,8 @@ EOF
 write_desktop_files() {
     local appdir="$1"
 
-    cat > "$appdir/all-in-one-tool.desktop" <<'EOF'
-[Desktop Entry]
-Type=Application
-Name=All In One Tool
-Comment=Downloads, media conversion, and PDF tools
-Exec=all-in-one-tool
-Icon=all-in-one-tool
-Terminal=false
-Categories=Utility;
-EOF
-
-    if command -v magick >/dev/null 2>&1; then
-        magick -size 256x256 xc:'#0b1220' -fill '#1f6feb' \
-            -draw 'roundrectangle 12,12 244,244 48,48' -fill white \
-            -font /usr/share/fonts/TTF/DejaVuSans-Bold.ttf -pointsize 88 \
-            -gravity center -annotate +0+2 'A3V' "$appdir/all-in-one-tool.png"
-    else
-        ffmpeg -hide_banner -loglevel error -f lavfi -i "color=c=0x1f6feb:s=256x256" \
-            -frames:v 1 -update 1 "$appdir/all-in-one-tool.png"
-    fi
+    cp -f "$ROOT/packaging/all-in-one-tool.desktop" "$appdir/all-in-one-tool.desktop"
+    cp -f "$ROOT/packaging/all-in-one-tool.png" "$appdir/all-in-one-tool.png"
     mkdir -p "$appdir/usr/share/icons/hicolor/256x256/apps"
     cp -f "$appdir/all-in-one-tool.png" \
         "$appdir/usr/share/icons/hicolor/256x256/apps/all-in-one-tool.png"

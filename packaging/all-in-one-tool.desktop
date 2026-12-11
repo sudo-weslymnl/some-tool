@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=All In One Tool
+GenericName=Media and PDF Toolkit
+Comment=YouTube downloads, media conversion and PDF tools
+Exec=all-in-one-tool
+Icon=all-in-one-tool
+Terminal=false
+Categories=AudioVideo;Utility;
+Keywords=youtube;download;ffmpeg;pdf;converter;
+StartupWMClass=All In One Tool by A3V

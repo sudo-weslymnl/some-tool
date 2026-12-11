@@ -78,6 +78,20 @@ namespace Core {
 #endif
     }
 
+    namespace {
+        std::filesystem::path UserDataDirectory() {
+#if defined(_WIN32)
+            return {};
+#else
+            if (const char* dataHome = std::getenv("XDG_DATA_HOME"); dataHome && *dataHome)
+                return std::filesystem::path(dataHome) / "all-in-one-tool";
+            if (const char* home = std::getenv("HOME"); home && *home)
+                return std::filesystem::path(home) / ".local" / "share" / "all-in-one-tool";
+            return {};
+#endif
+        }
+    }
+
     void UseExecutableDirectoryAsWorkingDirectory() {
         if (const char* overrideDirectory = std::getenv("ALLINONE_DATA_DIR")) {
             if (overrideDirectory && *overrideDirectory) {
@@ -90,8 +104,26 @@ namespace Core {
 
         const auto directory = ExecutableDirectory();
         if (directory.empty()) return;
+
         std::error_code ec;
+#if defined(_WIN32)
         std::filesystem::current_path(directory, ec);
+#else
+        const bool writable = access(directory.c_str(), W_OK) == 0;
+        if (writable) {
+            std::filesystem::current_path(directory, ec);
+            if (!ec) return;
+        }
+
+        const auto dataDirectory = UserDataDirectory();
+        if (!dataDirectory.empty()) {
+            std::filesystem::create_directories(dataDirectory, ec);
+            std::filesystem::current_path(dataDirectory, ec);
+            if (!ec) return;
+        }
+
+        std::filesystem::current_path(directory, ec);
+#endif
     }
 
     std::string YtDlpExecutable() {

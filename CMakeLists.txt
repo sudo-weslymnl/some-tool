@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.20)
-project(AllInOneTool VERSION 1.1.1 LANGUAGES CXX)
+project(AllInOneTool VERSION 1.1.2 LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -12,6 +12,7 @@ if(NOT CMAKE_BUILD_TYPE AND NOT CMAKE_CONFIGURATION_TYPES)
 endif()
 
 option(ALLINONE_USE_SYSTEM_GLFW "Use a system GLFW instead of the bundled copy" OFF)
+option(ALLINONE_ENABLE_LTO "Enable link-time optimization" ON)
 
 find_package(Threads REQUIRED)
 
@@ -64,6 +65,16 @@ set(SOURCES
 )
 
 add_executable(AllInOneTool ${SOURCES})
+
+if(ALLINONE_ENABLE_LTO)
+    include(CheckIPOSupported)
+    check_ipo_supported(RESULT ALLINONE_IPO_SUPPORTED OUTPUT ALLINONE_IPO_ERROR LANGUAGES CXX)
+    if(ALLINONE_IPO_SUPPORTED)
+        set_property(TARGET AllInOneTool PROPERTY INTERPROCEDURAL_OPTIMIZATION TRUE)
+    else()
+        message(STATUS "LTO is not available: ${ALLINONE_IPO_ERROR}")
+    endif()
+endif()
 
 if(WIN32)
     set_target_properties(AllInOneTool PROPERTIES OUTPUT_NAME "All In One Tool by A3V" WIN32_EXECUTABLE TRUE)
